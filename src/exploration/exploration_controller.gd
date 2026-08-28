@@ -7,6 +7,7 @@ const TILE_SIZE := Vector2i(32, 32)
 const MAP_SIZE := Vector2i(30, 18)
 const START_CELL := Vector2i(2, 2)
 const FOLLOWER_START_CELL := Vector2i(1, 2)
+const PARTY_SIGHT_RADIUS := 5
 
 const FLOOR_ATLAS_CELL := Vector2i(0, 0)
 const WALL_ATLAS_CELL := Vector2i(1, 0)
@@ -16,23 +17,29 @@ const TILE_SOURCE_ID := 0
 @onready var _floor_layer: TileMapLayer = %FloorLayer
 @onready var _wall_layer: TileMapLayer = %WallLayer
 @onready var _decoration_layer: TileMapLayer = %DecorationLayer
+@onready var _memory_fog_layer: TileMapLayer = %MemoryFogLayer
+@onready var _hidden_fog_layer: TileMapLayer = %HiddenFogLayer
 @onready var _leader: ExplorationLeader = %Leader
 @onready var _follower: ExplorationLeader = %Follower
 @onready var _current_cell_label: Label = %CurrentCellLabel
 @onready var _follower_cell_label: Label = %FollowerCellLabel
+@onready var _visibility_label: Label = %VisibilityLabel
 @onready var _destination_label: Label = %DestinationLabel
 @onready var _route_label: Label = %RouteLabel
 @onready var _status_label: Label = %StatusLabel
 
 var _map_data: GridMapData = GridMapData.new()
 var _route_planner: GridRoutePlanner = GridRoutePlanner.new()
+var _visibility_map: GridVisibilityMap = GridVisibilityMap.new()
 var _marked_destination: Vector2i = Vector2i(-1, -1)
+var _party_visibility_ready: bool = false
 
 
 func _ready() -> void:
 	var blocked_cells: Array[Vector2i] = _build_blocked_cells()
 	_map_data.configure_cells(MAP_SIZE, blocked_cells)
 	_route_planner.configure_for_map(_map_data)
+	_visibility_map.configure_visibility(_map_data, PARTY_SIGHT_RADIUS)
 	_paint_test_map()
 
 	_leader.cell_size = TILE_SIZE
@@ -43,6 +50,8 @@ func _ready() -> void:
 	_follower.cell_changed.connect(_on_follower_cell_changed)
 	_follower.place_at_cell(FOLLOWER_START_CELL)
 	_leader.place_at_cell(START_CELL)
+	_party_visibility_ready = true
+	_refresh_party_visibility()
 	_status_label.text = "준비됨 — 바닥을 클릭하거나 WASD를 사용하세요."
 
 
@@ -112,6 +121,14 @@ func follower_cell() -> Vector2i:
 	return _follower.current_cell
 
 
+func is_cell_visible_to_party(cell: Vector2i) -> bool:
+	return _visibility_map.is_cell_currently_visible(cell)
+
+
+func is_cell_discovered_by_party(cell: Vector2i) -> bool:
+	return _visibility_map.is_cell_discovered(cell)
+
+
 func _build_blocked_cells() -> Array[Vector2i]:
 	var blocked_cells: Array[Vector2i] = []
 
@@ -153,6 +170,8 @@ func _mark_destination(target_cell: Vector2i) -> void:
 
 func _on_leader_cell_changed(current_cell: Vector2i) -> void:
 	_current_cell_label.text = "현재 셀: (%d, %d)" % [current_cell.x, current_cell.y]
+	if _party_visibility_ready:
+		_refresh_party_visibility()
 
 
 func _on_leader_step_started(origin_cell: Vector2i, _target_cell: Vector2i) -> void:
@@ -161,6 +180,30 @@ func _on_leader_step_started(origin_cell: Vector2i, _target_cell: Vector2i) -> v
 
 func _on_follower_cell_changed(current_cell: Vector2i) -> void:
 	_follower_cell_label.text = "동료 셀: (%d, %d)" % [current_cell.x, current_cell.y]
+	if _party_visibility_ready:
+		_refresh_party_visibility()
+
+
+func _refresh_party_visibility() -> void:
+	_visibility_map.refresh_party_visibility([_leader.current_cell, _follower.current_cell])
+
+	for y: int in range(MAP_SIZE.y):
+		for x: int in range(MAP_SIZE.x):
+			var cell := Vector2i(x, y)
+			if _visibility_map.is_cell_currently_visible(cell):
+				_memory_fog_layer.erase_cell(cell)
+				_hidden_fog_layer.erase_cell(cell)
+			elif _visibility_map.is_cell_discovered(cell):
+				_memory_fog_layer.set_cell(cell, TILE_SOURCE_ID, FLOOR_ATLAS_CELL)
+				_hidden_fog_layer.erase_cell(cell)
+			else:
+				_memory_fog_layer.erase_cell(cell)
+				_hidden_fog_layer.set_cell(cell, TILE_SOURCE_ID, FLOOR_ATLAS_CELL)
+
+	_visibility_label.text = "현재 시야: %d칸   발견: %d칸" % [
+		_visibility_map.visible_cell_count(),
+		_visibility_map.discovered_cell_count(),
+	]
 
 
 func _on_route_state_changed(destination_cell: Vector2i, remaining_steps: int) -> void:

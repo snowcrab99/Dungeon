@@ -13,6 +13,7 @@ func _run_all_tests() -> void:
 	_test_grid_bounds_and_walkability()
 	_test_four_direction_pathfinding()
 	_test_invalid_and_same_cell_paths()
+	_test_party_visibility_and_discovery()
 	await _test_exploration_scene_movement()
 
 	if _failure_count == 0:
@@ -80,6 +81,24 @@ func _test_invalid_and_same_cell_paths() -> void:
 	_expect(same_cell_path == [Vector2i(1, 1)], "same-cell path contains its origin")
 
 
+func _test_party_visibility_and_discovery() -> void:
+	var map_data: GridMapData = GridMapData.new()
+	map_data.configure_cells(Vector2i(7, 7), [Vector2i(2, 1)])
+	var visibility_map: GridVisibilityMap = GridVisibilityMap.new()
+	visibility_map.configure_visibility(map_data, 2)
+	visibility_map.refresh_party_visibility([Vector2i(1, 1), Vector2i(5, 5)])
+
+	_expect(visibility_map.is_cell_currently_visible(Vector2i(1, 1)), "first observer is visible")
+	_expect(visibility_map.is_cell_currently_visible(Vector2i(5, 5)), "party vision includes second observer")
+	_expect(visibility_map.is_cell_currently_visible(Vector2i(2, 1)), "blocking wall is visible")
+	_expect(not visibility_map.is_cell_currently_visible(Vector2i(3, 1)), "wall blocks cells behind it")
+	_expect(not visibility_map.is_cell_currently_visible(Vector2i(4, 1)), "cell outside radius stays hidden")
+
+	visibility_map.refresh_party_visibility([Vector2i(5, 1)])
+	_expect(not visibility_map.is_cell_currently_visible(Vector2i(1, 1)), "old observer cell leaves current sight")
+	_expect(visibility_map.is_cell_discovered(Vector2i(1, 1)), "previously seen cell remains discovered")
+
+
 func _test_exploration_scene_movement() -> void:
 	var world_scene: PackedScene = load("res://src/exploration/exploration_world.tscn")
 	var world: ExplorationController = world_scene.instantiate() as ExplorationController
@@ -94,6 +113,12 @@ func _test_exploration_scene_movement() -> void:
 	_expect(world.follower_cell() == Vector2i(1, 2), "follower starts one cell behind")
 	_expect(leader.position == Vector2(80.0, 80.0), "leader starts at tile center")
 	_expect(follower.position == Vector2(48.0, 80.0), "follower starts at tile center")
+	_expect(world.is_cell_visible_to_party(Vector2i(2, 2)), "leader cell starts visible")
+	_expect(world.is_cell_visible_to_party(Vector2i(1, 2)), "follower cell contributes party sight")
+	_expect(not world.is_cell_discovered_by_party(Vector2i(28, 16)), "far cell starts undiscovered")
+	var hidden_fog_layer: TileMapLayer = world.get_node("%HiddenFogLayer") as TileMapLayer
+	_expect(hidden_fog_layer.get_cell_source_id(Vector2i(2, 2)) == -1, "visible cell has no hidden fog")
+	_expect(hidden_fog_layer.get_cell_source_id(Vector2i(28, 16)) == 0, "undiscovered cell has hidden fog")
 
 	world.request_leader_step(Vector2i.RIGHT)
 	_expect(leader.remaining_route_steps() == 1, "leader reserves its next cell immediately")
