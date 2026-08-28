@@ -1,0 +1,119 @@
+extends SceneTree
+## `godot --headless --path <project> --script res://tests/run_grid_tests.gd`로 실행한다.
+
+
+var _failure_count: int = 0
+
+
+func _initialize() -> void:
+	call_deferred("_run_all_tests")
+
+
+func _run_all_tests() -> void:
+	_test_grid_bounds_and_walkability()
+	_test_four_direction_pathfinding()
+	_test_invalid_and_same_cell_paths()
+	await _test_exploration_scene_movement()
+
+	if _failure_count == 0:
+		print("PASS: all grid exploration tests")
+		quit(0)
+		return
+
+	push_error("FAIL: %d grid exploration test(s) failed" % _failure_count)
+	quit(1)
+
+
+func _test_grid_bounds_and_walkability() -> void:
+	var map_data: GridMapData = GridMapData.new()
+	map_data.configure_cells(Vector2i(5, 5), [Vector2i(2, 2)])
+
+	_expect(map_data.contains_cell(Vector2i(0, 0)), "origin is inside the map")
+	_expect(map_data.contains_cell(Vector2i(4, 4)), "last cell is inside the map")
+	_expect(not map_data.contains_cell(Vector2i(-1, 0)), "negative cell is outside")
+	_expect(not map_data.contains_cell(Vector2i(5, 4)), "cell past width is outside")
+	_expect(not map_data.is_cell_walkable(Vector2i(2, 2)), "blocked cell is not walkable")
+	_expect(map_data.is_cell_walkable(Vector2i(1, 2)), "open cell is walkable")
+
+
+func _test_four_direction_pathfinding() -> void:
+	var map_data: GridMapData = GridMapData.new()
+	map_data.configure_cells(Vector2i(5, 5), [Vector2i(2, 2)])
+	var route_planner: GridRoutePlanner = GridRoutePlanner.new()
+	route_planner.configure_for_map(map_data)
+
+	var cell_path: Array[Vector2i] = route_planner.find_cell_path(
+		Vector2i(0, 0),
+		Vector2i(4, 4),
+	)
+	_expect(not cell_path.is_empty(), "reachable target returns a path")
+	_expect(cell_path[0] == Vector2i(0, 0), "path starts at requested cell")
+	_expect(cell_path[cell_path.size() - 1] == Vector2i(4, 4), "path ends at requested cell")
+
+	for index: int in range(1, cell_path.size()):
+		var difference: Vector2i = cell_path[index] - cell_path[index - 1]
+		_expect(
+			absi(difference.x) + absi(difference.y) == 1,
+			"path uses orthogonal one-cell steps",
+		)
+		_expect(cell_path[index] != Vector2i(2, 2), "path avoids blocked cells")
+
+
+func _test_invalid_and_same_cell_paths() -> void:
+	var map_data: GridMapData = GridMapData.new()
+	map_data.configure_cells(Vector2i(5, 5), [Vector2i(2, 2)])
+	var route_planner: GridRoutePlanner = GridRoutePlanner.new()
+	route_planner.configure_for_map(map_data)
+
+	_expect(
+		route_planner.find_cell_path(Vector2i(0, 0), Vector2i(2, 2)).is_empty(),
+		"blocked target returns no path",
+	)
+	_expect(
+		route_planner.find_cell_path(Vector2i(0, 0), Vector2i(8, 8)).is_empty(),
+		"out-of-bounds target returns no path",
+	)
+	var same_cell_path: Array[Vector2i] = route_planner.find_cell_path(
+		Vector2i(1, 1),
+		Vector2i(1, 1),
+	)
+	_expect(same_cell_path == [Vector2i(1, 1)], "same-cell path contains its origin")
+
+
+func _test_exploration_scene_movement() -> void:
+	var world_scene: PackedScene = load("res://src/exploration/exploration_world.tscn")
+	var world: ExplorationController = world_scene.instantiate() as ExplorationController
+	root.add_child(world)
+	await process_frame
+
+	var leader: ExplorationLeader = world.get_node("%Leader") as ExplorationLeader
+	leader.seconds_per_cell = 0.01
+	_expect(world.leader_cell() == Vector2i(2, 2), "leader starts at configured cell")
+	_expect(leader.position == Vector2(80.0, 80.0), "leader starts at tile center")
+
+	world.request_leader_step(Vector2i.RIGHT)
+	await create_timer(0.03).timeout
+	_expect(world.leader_cell() == Vector2i(3, 2), "single-cell input moves the leader")
+
+	world.request_leader_route(Vector2i(6, 4))
+	world.request_leader_step(Vector2i.DOWN)
+	await create_timer(0.08).timeout
+	_expect(world.leader_cell() == Vector2i(4, 3), "new input replaces route after active step")
+
+	var cell_before_invalid_request: Vector2i = world.leader_cell()
+	world.request_leader_route(Vector2i(0, 0))
+	await create_timer(0.03).timeout
+	_expect(
+		world.leader_cell() == cell_before_invalid_request,
+		"blocked destination does not move the leader",
+	)
+
+	world.queue_free()
+	await process_frame
+
+
+func _expect(condition: bool, description: String) -> void:
+	if condition:
+		return
+	_failure_count += 1
+	push_error("FAILED: %s" % description)

@@ -1,0 +1,16 @@
+# Godot 4 generated data
+.godot/
+*.translation
+
+# Local builds and temporary files
+builds/
+export/
+*.tmp
+*.log
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
