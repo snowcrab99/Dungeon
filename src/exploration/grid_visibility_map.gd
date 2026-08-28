@@ -54,6 +54,17 @@ func discovered_cell_count() -> int:
 	return _discovered_cells.size()
 
 
+func list_undiscovered_walkable_cells() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var map_size: Vector2i = _map_data.map_dimensions()
+	for y: int in range(map_size.y):
+		for x: int in range(map_size.x):
+			var cell := Vector2i(x, y)
+			if _map_data.is_cell_walkable(cell) and not is_cell_discovered(cell):
+				result.append(cell)
+	return result
+
+
 func _collect_observer_visibility(observer_cell: Vector2i) -> void:
 	if not _map_data.contains_cell(observer_cell):
 		return

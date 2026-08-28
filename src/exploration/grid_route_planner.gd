@@ -30,3 +30,29 @@ func find_cell_path(start_cell: Vector2i, target_cell: Vector2i) -> Array[Vector
 		return []
 
 	return _astar_grid.get_id_path(start_cell, target_cell)
+
+
+func find_cell_path_excluding(
+	start_cell: Vector2i,
+	target_cell: Vector2i,
+	excluded_cells: Array[Vector2i],
+) -> Array[Vector2i]:
+	if _map_data == null:
+		push_error("GridRoutePlanner must be configured before finding a path.")
+		return []
+
+	var temporarily_solid_cells: Array[Vector2i] = []
+	for excluded_cell: Vector2i in excluded_cells:
+		if excluded_cell == start_cell or excluded_cell == target_cell:
+			continue
+		if not _map_data.is_cell_walkable(excluded_cell):
+			continue
+		if _astar_grid.is_point_solid(excluded_cell):
+			continue
+		_astar_grid.set_point_solid(excluded_cell, true)
+		temporarily_solid_cells.append(excluded_cell)
+
+	var cell_path: Array[Vector2i] = find_cell_path(start_cell, target_cell)
+	for temporarily_solid_cell: Vector2i in temporarily_solid_cells:
+		_astar_grid.set_point_solid(temporarily_solid_cell, false)
+	return cell_path

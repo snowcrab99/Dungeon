@@ -59,6 +59,25 @@ func _test_four_direction_pathfinding() -> void:
 		)
 		_expect(cell_path[index] != Vector2i(2, 2), "path avoids blocked cells")
 
+	var path_with_exclusion: Array[Vector2i] = route_planner.find_cell_path_excluding(
+		Vector2i(0, 0),
+		Vector2i(4, 0),
+		[Vector2i(1, 0)],
+	)
+	_expect(not path_with_exclusion.is_empty(), "pathfinder routes around an excluded cell")
+	_expect(not path_with_exclusion.has(Vector2i(1, 0)), "excluded cell is not used by the path")
+	var excluded_barrier: Array[Vector2i] = []
+	for y: int in range(5):
+		excluded_barrier.append(Vector2i(2, y))
+	_expect(
+		route_planner.find_cell_path_excluding(
+			Vector2i(0, 0),
+			Vector2i(4, 0),
+			excluded_barrier,
+		).is_empty(),
+		"excluded cells can prevent every route",
+	)
+
 
 func _test_invalid_and_same_cell_paths() -> void:
 	var map_data: GridMapData = GridMapData.new()
@@ -130,6 +149,8 @@ func _test_exploration_scene_movement() -> void:
 	var hidden_fog_layer: TileMapLayer = world.get_node("%HiddenFogLayer") as TileMapLayer
 	_expect(hidden_fog_layer.get_cell_source_id(Vector2i(2, 2)) == -1, "visible cell has no hidden fog")
 	_expect(hidden_fog_layer.get_cell_source_id(Vector2i(28, 16)) == 0, "undiscovered cell has hidden fog")
+	world.request_leader_route(Vector2i(28, 16))
+	_expect(leader.remaining_route_steps() == 0, "click route rejects an undiscovered destination")
 
 	world.request_leader_step(Vector2i.RIGHT)
 	_expect(leader.remaining_route_steps() == 1, "leader reserves its next cell immediately")
@@ -163,6 +184,15 @@ func _test_exploration_scene_movement() -> void:
 		world.leader_cell() == cell_before_invalid_request,
 		"blocked destination does not move the leader",
 	)
+
+	world.request_leader_route(Vector2i(4, 7))
+	await create_timer(0.1).timeout
+	world.request_leader_step(Vector2i.DOWN)
+	await create_timer(0.03).timeout
+	world.request_leader_step(Vector2i.DOWN)
+	await create_timer(0.03).timeout
+	_expect(world.leader_cell() == Vector2i(4, 9), "keyboard exploration enters the lower room")
+	_expect(world.is_cell_visible_to_party(Vector2i(8, 16)), "newly occupied large room is fully visible")
 
 	world.queue_free()
 	await process_frame

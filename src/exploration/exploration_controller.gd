@@ -87,9 +87,16 @@ func request_leader_route(target_cell: Vector2i) -> void:
 	if not _map_data.is_cell_walkable(target_cell):
 		_status_label.text = "이동 불가: 맵 밖이거나 막힌 타일입니다."
 		return
+	if not _visibility_map.is_cell_discovered(target_cell):
+		_status_label.text = "이동 불가: 아직 발견하지 않은 타일입니다."
+		return
 
 	var start_cell: Vector2i = _leader.planned_anchor_cell()
-	var cell_path: Array[Vector2i] = _route_planner.find_cell_path(start_cell, target_cell)
+	var cell_path: Array[Vector2i] = _route_planner.find_cell_path_excluding(
+		start_cell,
+		target_cell,
+		_visibility_map.list_undiscovered_walkable_cells(),
+	)
 	if cell_path.is_empty():
 		_status_label.text = "이동 불가: 목적지로 이어지는 경로가 없습니다."
 		return
@@ -171,6 +178,8 @@ func _configure_test_rooms() -> void:
 	_map_data.assign_room_cells(&"room_a", _list_cells_in_rect(Rect2i(1, 1, 7, 7)))
 	_map_data.assign_room_cells(&"room_b", _list_cells_in_rect(Rect2i(10, 1, 8, 7)))
 	_map_data.assign_room_cells(&"room_c", _list_cells_in_rect(Rect2i(10, 9, 8, 8)))
+	_map_data.assign_room_cells(&"room_d", _list_cells_in_rect(Rect2i(1, 9, 8, 8)))
+	_map_data.assign_room_cells(&"room_e", _list_cells_in_rect(Rect2i(19, 1, 10, 16)))
 
 
 func _list_cells_in_rect(region: Rect2i) -> Array[Vector2i]:
