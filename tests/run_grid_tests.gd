@@ -87,18 +87,28 @@ func _test_exploration_scene_movement() -> void:
 	await process_frame
 
 	var leader: ExplorationLeader = world.get_node("%Leader") as ExplorationLeader
+	var follower: ExplorationLeader = world.get_node("%Follower") as ExplorationLeader
 	leader.seconds_per_cell = 0.01
+	follower.seconds_per_cell = 0.01
 	_expect(world.leader_cell() == Vector2i(2, 2), "leader starts at configured cell")
+	_expect(world.follower_cell() == Vector2i(1, 2), "follower starts one cell behind")
 	_expect(leader.position == Vector2(80.0, 80.0), "leader starts at tile center")
+	_expect(follower.position == Vector2(48.0, 80.0), "follower starts at tile center")
 
 	world.request_leader_step(Vector2i.RIGHT)
-	await create_timer(0.03).timeout
+	await create_timer(0.06).timeout
 	_expect(world.leader_cell() == Vector2i(3, 2), "single-cell input moves the leader")
+	_expect(world.follower_cell() == Vector2i(2, 2), "follower enters the leader's previous cell")
 
 	world.request_leader_route(Vector2i(6, 4))
 	world.request_leader_step(Vector2i.DOWN)
-	await create_timer(0.08).timeout
+	await create_timer(0.14).timeout
 	_expect(world.leader_cell() == Vector2i(4, 3), "new input replaces route after active step")
+	_expect(world.follower_cell() == Vector2i(4, 2), "follower follows the confirmed route change")
+	_expect(
+		world.follower_cell() != world.leader_cell(),
+		"follower keeps one-cell party spacing",
+	)
 
 	var cell_before_invalid_request: Vector2i = world.leader_cell()
 	world.request_leader_route(Vector2i(0, 0))

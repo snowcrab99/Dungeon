@@ -36,6 +36,19 @@ color = Color(0.329, 0.796, 0.922, 1)
 polygon = PackedVector2Array(-3, -5, 7, 0, -3, 5)
 color = Color(0.941, 0.98, 1, 1)
 
+[node name="Follower" type="Node2D" parent="."]
+unique_name_in_owner = true
+z_index = 3
+script = ExtResource("2_leader")
+
+[node name="Body" type="Polygon2D" parent="Follower"]
+polygon = PackedVector2Array(-9, -9, 9, -9, 11, 7, 0, 12, -11, 7)
+color = Color(0.643, 0.867, 0.522, 1)
+
+[node name="FacingMarker" type="Polygon2D" parent="Follower"]
+polygon = PackedVector2Array(-3, -5, 7, 0, -3, 5)
+color = Color(0.925, 1, 0.878, 1)
+
 [node name="Background" type="CanvasLayer" parent="."]
 layer = -1
 
@@ -70,6 +83,10 @@ text = "DUNGEON — GRID EXPLORATION"
 [node name="CurrentCellLabel" type="Label" parent="Hud/InfoPanel/Margin/Rows"]
 unique_name_in_owner = true
 text = "현재 셀: (-, -)"
+
+[node name="FollowerCellLabel" type="Label" parent="Hud/InfoPanel/Margin/Rows"]
+unique_name_in_owner = true
+text = "동료 셀: (-, -)"
 
 [node name="DestinationLabel" type="Label" parent="Hud/InfoPanel/Margin/Rows"]
 unique_name_in_owner = true

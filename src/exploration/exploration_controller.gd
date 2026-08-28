@@ -6,6 +6,7 @@ extends Node2D
 const TILE_SIZE := Vector2i(32, 32)
 const MAP_SIZE := Vector2i(30, 18)
 const START_CELL := Vector2i(2, 2)
+const FOLLOWER_START_CELL := Vector2i(1, 2)
 
 const FLOOR_ATLAS_CELL := Vector2i(0, 0)
 const WALL_ATLAS_CELL := Vector2i(1, 0)
@@ -16,7 +17,9 @@ const TILE_SOURCE_ID := 0
 @onready var _wall_layer: TileMapLayer = %WallLayer
 @onready var _decoration_layer: TileMapLayer = %DecorationLayer
 @onready var _leader: ExplorationLeader = %Leader
+@onready var _follower: ExplorationLeader = %Follower
 @onready var _current_cell_label: Label = %CurrentCellLabel
+@onready var _follower_cell_label: Label = %FollowerCellLabel
 @onready var _destination_label: Label = %DestinationLabel
 @onready var _route_label: Label = %RouteLabel
 @onready var _status_label: Label = %StatusLabel
@@ -24,6 +27,8 @@ const TILE_SOURCE_ID := 0
 var _map_data: GridMapData = GridMapData.new()
 var _route_planner: GridRoutePlanner = GridRoutePlanner.new()
 var _marked_destination: Vector2i = Vector2i(-1, -1)
+var _last_confirmed_leader_cell: Vector2i = START_CELL
+var _follower_target_cells: Array[Vector2i] = []
 
 
 func _ready() -> void:
@@ -33,8 +38,12 @@ func _ready() -> void:
 	_paint_test_map()
 
 	_leader.cell_size = TILE_SIZE
+	_follower.cell_size = TILE_SIZE
 	_leader.cell_changed.connect(_on_leader_cell_changed)
 	_leader.route_state_changed.connect(_on_route_state_changed)
+	_follower.cell_changed.connect(_on_follower_cell_changed)
+	_follower.place_at_cell(FOLLOWER_START_CELL)
+	_last_confirmed_leader_cell = START_CELL
 	_leader.place_at_cell(START_CELL)
 	_status_label.text = "준비됨 — 바닥을 클릭하거나 WASD를 사용하세요."
 
@@ -101,6 +110,10 @@ func leader_cell() -> Vector2i:
 	return _leader.current_cell
 
 
+func follower_cell() -> Vector2i:
+	return _follower.current_cell
+
+
 func _build_blocked_cells() -> Array[Vector2i]:
 	var blocked_cells: Array[Vector2i] = []
 
@@ -142,6 +155,25 @@ func _mark_destination(target_cell: Vector2i) -> void:
 
 func _on_leader_cell_changed(current_cell: Vector2i) -> void:
 	_current_cell_label.text = "현재 셀: (%d, %d)" % [current_cell.x, current_cell.y]
+	if current_cell == _last_confirmed_leader_cell:
+		return
+
+	_follower_target_cells.append(_last_confirmed_leader_cell)
+	_last_confirmed_leader_cell = current_cell
+	_dispatch_next_follower_target()
+
+
+func _on_follower_cell_changed(current_cell: Vector2i) -> void:
+	_follower_cell_label.text = "동료 셀: (%d, %d)" % [current_cell.x, current_cell.y]
+	_dispatch_next_follower_target()
+
+
+func _dispatch_next_follower_target() -> void:
+	if _follower.remaining_route_steps() > 0 or _follower_target_cells.is_empty():
+		return
+
+	var target_cell: Vector2i = _follower_target_cells.pop_front()
+	_follower.request_single_cell_step(target_cell)
 
 
 func _on_route_state_changed(destination_cell: Vector2i, remaining_steps: int) -> void:
