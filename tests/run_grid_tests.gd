@@ -84,6 +84,10 @@ func _test_invalid_and_same_cell_paths() -> void:
 func _test_party_visibility_and_discovery() -> void:
 	var map_data: GridMapData = GridMapData.new()
 	map_data.configure_cells(Vector2i(7, 7), [Vector2i(2, 1)])
+	map_data.assign_room_cells(
+		&"test_room",
+		[Vector2i(1, 1), Vector2i(1, 2), Vector2i(1, 3), Vector2i(1, 4)],
+	)
 	var visibility_map: GridVisibilityMap = GridVisibilityMap.new()
 	visibility_map.configure_visibility(map_data, 2)
 	visibility_map.refresh_party_visibility([Vector2i(1, 1), Vector2i(5, 5)])
@@ -93,6 +97,11 @@ func _test_party_visibility_and_discovery() -> void:
 	_expect(visibility_map.is_cell_currently_visible(Vector2i(2, 1)), "blocking wall is visible")
 	_expect(not visibility_map.is_cell_currently_visible(Vector2i(3, 1)), "wall blocks cells behind it")
 	_expect(not visibility_map.is_cell_currently_visible(Vector2i(4, 1)), "cell outside radius stays hidden")
+	_expect(
+		visibility_map.is_cell_currently_visible(Vector2i(1, 4)),
+		"room membership reveals a room cell outside normal radius",
+	)
+	_expect(map_data.room_id_for_cell(Vector2i(1, 4)) == &"test_room", "room ID is mapped to its cells")
 
 	visibility_map.refresh_party_visibility([Vector2i(5, 1)])
 	_expect(not visibility_map.is_cell_currently_visible(Vector2i(1, 1)), "old observer cell leaves current sight")
@@ -115,6 +124,8 @@ func _test_exploration_scene_movement() -> void:
 	_expect(follower.position == Vector2(48.0, 80.0), "follower starts at tile center")
 	_expect(world.is_cell_visible_to_party(Vector2i(2, 2)), "leader cell starts visible")
 	_expect(world.is_cell_visible_to_party(Vector2i(1, 2)), "follower cell contributes party sight")
+	_expect(world.is_cell_visible_to_party(Vector2i(7, 7)), "entire occupied room starts visible")
+	_expect(not world.is_cell_visible_to_party(Vector2i(10, 1)), "unoccupied adjacent room stays hidden")
 	_expect(not world.is_cell_discovered_by_party(Vector2i(28, 16)), "far cell starts undiscovered")
 	var hidden_fog_layer: TileMapLayer = world.get_node("%HiddenFogLayer") as TileMapLayer
 	_expect(hidden_fog_layer.get_cell_source_id(Vector2i(2, 2)) == -1, "visible cell has no hidden fog")

@@ -24,6 +24,7 @@ const TILE_SOURCE_ID := 0
 @onready var _current_cell_label: Label = %CurrentCellLabel
 @onready var _follower_cell_label: Label = %FollowerCellLabel
 @onready var _visibility_label: Label = %VisibilityLabel
+@onready var _room_label: Label = %RoomLabel
 @onready var _destination_label: Label = %DestinationLabel
 @onready var _route_label: Label = %RouteLabel
 @onready var _status_label: Label = %StatusLabel
@@ -38,6 +39,7 @@ var _party_visibility_ready: bool = false
 func _ready() -> void:
 	var blocked_cells: Array[Vector2i] = _build_blocked_cells()
 	_map_data.configure_cells(MAP_SIZE, blocked_cells)
+	_configure_test_rooms()
 	_route_planner.configure_for_map(_map_data)
 	_visibility_map.configure_visibility(_map_data, PARTY_SIGHT_RADIUS)
 	_paint_test_map()
@@ -139,17 +141,44 @@ func _build_blocked_cells() -> Array[Vector2i]:
 		blocked_cells.append(Vector2i(0, y))
 		blocked_cells.append(Vector2i(MAP_SIZE.x - 1, y))
 
-	for y: int in range(2, 14):
-		if y != 7:
+	for y: int in range(1, 8):
+		if y != 4:
 			blocked_cells.append(Vector2i(8, y))
-	for y: int in range(4, 17):
-		if y != 10:
-			blocked_cells.append(Vector2i(18, y))
-	for x: int in range(10, 18):
+	for x: int in range(1, 9):
+		if x != 4:
+			blocked_cells.append(Vector2i(x, 8))
+
+	for y: int in range(1, 8):
+		if y != 4:
+			blocked_cells.append(Vector2i(9, y))
+	for y: int in range(1, 8):
+		blocked_cells.append(Vector2i(18, y))
+	for x: int in range(10, 19):
 		if x != 14:
 			blocked_cells.append(Vector2i(x, 8))
 
+	for y: int in range(9, 17):
+		if y != 12:
+			blocked_cells.append(Vector2i(9, y))
+	for y: int in range(9, 17):
+		if y != 10:
+			blocked_cells.append(Vector2i(18, y))
+
 	return blocked_cells
+
+
+func _configure_test_rooms() -> void:
+	_map_data.assign_room_cells(&"room_a", _list_cells_in_rect(Rect2i(1, 1, 7, 7)))
+	_map_data.assign_room_cells(&"room_b", _list_cells_in_rect(Rect2i(10, 1, 8, 7)))
+	_map_data.assign_room_cells(&"room_c", _list_cells_in_rect(Rect2i(10, 9, 8, 8)))
+
+
+func _list_cells_in_rect(region: Rect2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for y: int in range(region.position.y, region.end.y):
+		for x: int in range(region.position.x, region.end.x):
+			cells.append(Vector2i(x, y))
+	return cells
 
 
 func _paint_test_map() -> void:
@@ -204,6 +233,12 @@ func _refresh_party_visibility() -> void:
 		_visibility_map.visible_cell_count(),
 		_visibility_map.discovered_cell_count(),
 	]
+	var leader_room_id: StringName = _map_data.room_id_for_cell(_leader.current_cell)
+	_room_label.text = (
+		"현재 구역: 복도"
+		if leader_room_id.is_empty()
+		else "현재 구역: 방 (%s)" % leader_room_id
+	)
 
 
 func _on_route_state_changed(destination_cell: Vector2i, remaining_steps: int) -> void:

@@ -3,6 +3,13 @@ extends RefCounted
 ## 파티 관찰자들의 그리드 시야 합집합과 영구 발견 상태를 관리한다.
 
 
+const ORTHOGONAL_DIRECTIONS: Array[Vector2i] = [
+	Vector2i.UP,
+	Vector2i.RIGHT,
+	Vector2i.DOWN,
+	Vector2i.LEFT,
+]
+
 var _map_data: GridMapData
 var _sight_radius: int = 0
 var _visible_cells: Dictionary[Vector2i, bool] = {}
@@ -25,6 +32,7 @@ func refresh_party_visibility(observer_cells: Array[Vector2i]) -> void:
 	_visible_cells.clear()
 	for observer_cell: Vector2i in observer_cells:
 		_collect_observer_visibility(observer_cell)
+		_collect_observer_room_visibility(observer_cell)
 
 	for visible_cell: Vector2i in _visible_cells:
 		_discovered_cells[visible_cell] = true
@@ -61,6 +69,22 @@ func _collect_observer_visibility(observer_cell: Vector2i) -> void:
 				continue
 			if _has_clear_grid_line(observer_cell, candidate_cell):
 				_visible_cells[candidate_cell] = true
+
+
+func _collect_observer_room_visibility(observer_cell: Vector2i) -> void:
+	var room_id: StringName = _map_data.room_id_for_cell(observer_cell)
+	if room_id.is_empty():
+		return
+
+	for room_cell: Vector2i in _map_data.list_room_cells(room_id):
+		_visible_cells[room_cell] = true
+		for direction: Vector2i in ORTHOGONAL_DIRECTIONS:
+			var boundary_cell: Vector2i = room_cell + direction
+			if (
+				_map_data.contains_cell(boundary_cell)
+				and not _map_data.is_cell_walkable(boundary_cell)
+			):
+				_visible_cells[boundary_cell] = true
 
 
 func _has_clear_grid_line(origin_cell: Vector2i, target_cell: Vector2i) -> bool:
