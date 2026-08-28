@@ -96,6 +96,16 @@ func _test_exploration_scene_movement() -> void:
 	_expect(follower.position == Vector2(48.0, 80.0), "follower starts at tile center")
 
 	world.request_leader_step(Vector2i.RIGHT)
+	_expect(leader.remaining_route_steps() == 1, "leader reserves its next cell immediately")
+	_expect(follower.remaining_route_steps() == 1, "follower starts in the same movement segment")
+	_expect(
+		leader.planned_destination_cell() == Vector2i(3, 2),
+		"leader reserves the requested destination",
+	)
+	_expect(
+		follower.planned_destination_cell() == Vector2i(2, 2),
+		"follower reserves the cell vacated by the leader",
+	)
 	await create_timer(0.06).timeout
 	_expect(world.leader_cell() == Vector2i(3, 2), "single-cell input moves the leader")
 	_expect(world.follower_cell() == Vector2i(2, 2), "follower enters the leader's previous cell")

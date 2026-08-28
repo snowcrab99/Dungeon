@@ -4,6 +4,7 @@ extends Node2D
 
 
 signal cell_changed(current_cell: Vector2i)
+signal step_started(origin_cell: Vector2i, target_cell: Vector2i)
 signal route_state_changed(destination_cell: Vector2i, remaining_steps: int)
 
 
@@ -126,8 +127,10 @@ func _begin_next_step() -> void:
 		_emit_route_state()
 		return
 
+	var origin_cell: Vector2i = current_cell
 	_active_target_cell = _queued_cells.pop_front()
 	_has_active_step = true
+	step_started.emit(origin_cell, _active_target_cell)
 	_emit_route_state()
 
 
